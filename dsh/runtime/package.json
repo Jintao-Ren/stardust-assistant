@@ -1,0 +1,8 @@
+{
+  "name": "ivy-dsh-runtime",
+  "private": true,
+  "description": "艾薇使用的 DeepSeek Harness 运行时（独立安装，避免与 Electron 应用的依赖/原生模块混在一起）",
+  "dependencies": {
+    "@deepseek-ai/dsh": "0.2.1-rc.2"
+  }
+}

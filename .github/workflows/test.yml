@@ -1,0 +1,22 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    # 原生小工具和不少平台代码只在 macOS 上跑
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # 类型检查 + 离线测试：不连云服务、不需要密钥
+      - run: npm test
+      - run: npm run build
+      - run: npm run setup:native

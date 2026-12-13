@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>表情预览</title>
+<style>
+  body { margin: 0; font: 14px -apple-system, sans-serif; background: #e9edf3; color: #223; display: flex; gap: 24px; padding: 16px; }
+  .stage { display: flex; gap: 16px; align-items: flex-start; }
+  canvas { background: #c9d3e0; border-radius: 8px; }
+  #avatar { width: 190px; height: 220px; }
+  #big { width: 420px; height: 520px; }
+  .panel { display: flex; flex-direction: column; gap: 10px; max-width: 360px; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; }
+  button { padding: 5px 10px; border: 1px solid #99a; border-radius: 6px; background: #fff; cursor: pointer; }
+  button.on { background: #335; color: #fff; }
+  label { font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="stage"><canvas id="avatar"></canvas><canvas id="big"></canvas></div>
+<div class="panel">
+  <label>角色</label><div class="row" id="chars"></div>
+  <label>这一句的表情</label><div class="row" id="exprs"></div>
+  <label>心情底色</label><div class="row" id="bases"></div>
+  <label>状态</label><div class="row" id="states"></div>
+  <div class="row"><button id="talk">模拟说话 3 秒</button></div>
+  <div id="info"></div>
+</div>
+<script src="./avatar-preview.js"></script>
+</body>
+</html>

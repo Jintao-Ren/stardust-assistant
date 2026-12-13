@@ -1,0 +1,11 @@
+{
+  "_说明": "README 演示 GIF 的脚本：STARDUST_DEMO=scripts/demo/readme.json STARDUST_START_MODE=bench npm run dev",
+  "out": "out/demo-frames",
+  "fps": 10,
+  "steps": [
+    { "say": "你好艾薇，用一句话介绍一下你自己吧。" },
+    { "say": "帮我查一下明天北京的天气。" },
+    { "say": "换澈来陪我。" },
+    { "say": "澈，给我讲个冷笑话。", "pauseMs": 2500 }
+  ]
+}

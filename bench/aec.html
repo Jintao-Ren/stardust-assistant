@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>回声消除与打断验证</title>
+<style>
+  body{font:14px -apple-system,"PingFang SC",sans-serif;background:#0b0f1a;color:#cfe0ff;max-width:760px;margin:24px auto;padding:0 16px}
+  button{font:inherit;padding:8px 16px;margin:4px 8px 4px 0;border-radius:8px;border:1px solid #4a6ab5;background:#16223f;color:#fff;cursor:pointer}
+  pre{background:#060912;padding:12px;border-radius:8px;white-space:pre-wrap;min-height:60px}
+  h2{margin-top:28px;font-size:16px}
+  .hint{opacity:.65}
+</style>
+</head>
+<body>
+<h1>回声消除与打断验证</h1>
+<p class="hint">测试 1 不需要说话：扬声器播放一段 TTS，测麦克风收到多少回声。请把音量调到平时使用的大小，周围保持安静。</p>
+
+<h2>测试 1：回声残留（自动）</h2>
+<button id="run">运行：AEC 关 vs 开</button>
+<pre id="out1">等待运行…</pre>
+
+<h2>测试 2：打断（手动，需要你说话）</h2>
+<p class="hint">点开始后 AI 会循环播放，你直接开口说话，看能多快打断。最好用笔记本自带扬声器测，这是最难的情况。</p>
+<button id="bi">开始打断测试</button><button id="bistop">停止</button>
+<pre id="out2">等待运行…</pre>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const db = (x) => 20 * Math.log10(Math.max(x, 1e-6));
+const pct = (a, p) => [...a].sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(a.length * p))];
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let wavBuf;
+
+async function open(ec) {
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: ec, noiseSuppression: ec, autoGainControl: false, channelCount: 1 } });
+  const ctx = new AudioContext();
+  await ctx.resume();
+  if (!wavBuf) wavBuf = await ctx.decodeAudioData(await (await fetch('out/tts-last.wav')).arrayBuffer());
+  const an = ctx.createAnalyser(); an.fftSize = 1024;
+  ctx.createMediaStreamSource(stream).connect(an);
+  const buf = new Float32Array(an.fftSize);
+  const level = () => { an.getFloatTimeDomainData(buf); let s = 0; for (const v of buf) s += v * v; return db(Math.sqrt(s / buf.length)); };
+  const play = (loop) => { const s = ctx.createBufferSource(); s.buffer = wavBuf; s.loop = !!loop; s.connect(ctx.destination); s.start(); return s; };
+  return { stream, ctx, level, play, settings: stream.getAudioTracks()[0].getSettings(), close: () => { stream.getTracks().forEach((t) => t.stop()); ctx.close(); } };
+}
+
+async function sample(a, ms) { const r = []; const t0 = performance.now(); while (performance.now() - t0 < ms) { r.push(a.level()); await sleep(20); } return r; }
+
+async function measure(ec) {
+  const a = await open(ec);
+  await sleep(500);
+  const quiet = await sample(a, 1500);
+  const src = a.play(true);
+  await sleep(300);
+  const echo = await sample(a, 6000);
+  src.stop();
+  const res = {
+    echoCancellation: a.settings.echoCancellation, type: a.settings.echoCancellationType ?? '(未提供)', noiseSuppression: a.settings.noiseSuppression,
+    quiet_p95: pct(quiet, .95), echo_mean: echo.reduce((s, x) => s + x, 0) / echo.length, echo_p95: pct(echo, .95), echo_max: Math.max(...echo),
+  };
+  const thr = res.quiet_p95 + 10; // 比环境噪声高 10dB 视为“有人说话”
+  res.falseTriggerFrames = echo.filter((x) => x > thr).length / echo.length;
+  a.close();
+  return res;
+}
+
+$('run').onclick = async () => {
+  $('out1').textContent = '测试中（约 20 秒），请保持安静…';
+  try {
+    const off = await measure(false), on = await measure(true);
+    window.__result = { off, on };
+    const f = (r) => `回声消除=${r.echoCancellation} 类型=${r.type} 降噪=${r.noiseSuppression}\n  环境噪声 p95 ${r.quiet_p95.toFixed(1)} dBFS\n  播放时麦克风 平均 ${r.echo_mean.toFixed(1)} / p95 ${r.echo_p95.toFixed(1)} / 峰值 ${r.echo_max.toFixed(1)} dBFS\n  误触发帧占比（超过噪声+10dB）${(r.falseTriggerFrames * 100).toFixed(0)}%`;
+    const drop = off.echo_p95 - on.echo_p95;
+    $('out1').textContent = `【AEC 关】\n${f(off)}\n\n【AEC 开】\n${f(on)}\n\n回声 p95 降低 ${drop.toFixed(1)} dB`;
+  } catch (e) { window.__result = { error: String(e) }; $('out1').textContent = '失败：' + e; }
+};
+
+// ---- 打断测试 ----
+let bi = null;
+$('bi').onclick = async () => {
+  if (bi) return;
+  const a = await open(true);
+  await sleep(500);
+  const quiet = await sample(a, 1000);
+  const src = a.play(true);
+  await sleep(300);
+  const echo = await sample(a, 2500); // 先标定回声残留
+  const thr = Math.max(pct(echo, .98) + 8, pct(quiet, .95) + 12);
+  const log = [`标定完成：门限 ${thr.toFixed(1)} dBFS（回声 p98 ${pct(echo, .98).toFixed(1)}）。现在请直接开口说话…`];
+  $('out2').textContent = log.join('\n');
+  let above = 0, t0 = 0, stopped = false;
+  const timer = setInterval(() => {
+    if (stopped) return;
+    const l = a.level();
+    if (l > thr) { if (!above) t0 = performance.now(); above++; } else above = 0;
+    if (above >= 8) { // 约 160ms 持续高于门限
+      stopped = true; src.stop();
+      log.push(`检测到开口，已停止播放。从超过门限到停止：${(performance.now() - t0).toFixed(0)} ms（含 160 ms 持续判定），当前电平 ${l.toFixed(1)} dBFS`);
+      $('out2').textContent = log.join('\n'); window.__bargeIn = log;
+    }
+  }, 20);
+  bi = { stop() { clearInterval(timer); try { src.stop(); } catch {} a.close(); bi = null; } };
+};
+$('bistop').onclick = () => { bi?.stop(); $('out2').textContent += '\n已停止。'; };
+</script>
+</body>
+</html>

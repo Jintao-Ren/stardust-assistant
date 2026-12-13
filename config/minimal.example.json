@@ -1,0 +1,23 @@
+{
+  "_说明": "最小配置：复制为 config/volc.local.json，填三处密钥即可。大模型用任何 OpenAI 兼容服务；语音识别和合成目前只支持火山（豆包）。完整选项和说明见 volc.example.json。",
+
+  "llm": {
+    "name": "DeepSeek",
+    "baseUrl": "https://api.deepseek.com",
+    "apiKey": "",
+    "model": "deepseek-v4-flash",
+    "extraBody": { "thinking": { "type": "disabled" } }
+  },
+
+  "asr": {
+    "url": "wss://openspeech.bytedance.com/api/v3/sauc/bigmodel",
+    "apiKey": "",
+    "resourceId": "volc.bigasr.sauc.duration"
+  },
+
+  "tts": {
+    "url": "wss://openspeech.bytedance.com/api/v3/tts/bidirection",
+    "apiKey": "",
+    "resourceId": "volc.service_type.10029"
+  }
+}

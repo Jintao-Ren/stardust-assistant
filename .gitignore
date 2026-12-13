@@ -1,0 +1,29 @@
+node_modules/
+dist/
+out/
+.DS_Store
+.env
+config/*.local.*
+data/
+logs/
+*.log
+bench/out/
+models/
+
+# Local visual verification captures
+.impeccable/review/
+bin/
+
+# e2e 合成的“用户语音”缓存
+.cache/
+
+# 密钥与本机私有文件（开源前清查时补的兜底）
+.env.*
+*.pem
+*.key
+*.p12
+.claude/settings.local.json
+.claude/*.local.*
+
+# 不公开的个人笔记
+docs/private/

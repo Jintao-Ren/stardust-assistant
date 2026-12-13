@@ -1,0 +1,63 @@
+{
+  "_说明": "复制为 config/volc.local.json 后填写。*.local.json 已被 gitignore，不会提交。留空的项不用的就不填。",
+
+  "dsh": {
+    "_说明": "大脑（可选）：DeepSeek Harness（需先 npm run setup:dsh），自带联网查询和 MCP 工具。apiKey 是 DeepSeek API Key。effort 推理强度，语音建议 off。不用就整段删掉，只配下面的 llm 也能跑。",
+    "apiKey": "",
+    "model": "deepseek-v4-flash",
+    "effort": "off",
+    "maxTokens": 1200
+  },
+
+  "llm": {
+    "_说明": "OpenAI 兼容的大模型（DeepSeek、火山方舟、通义、智谱、Kimi、OpenAI、Ollama 都行：只要支持 /chat/completions 流式和 tools）。只配它就是唯一的大脑；和 dsh 一起配则是备用（DeepSeek 出错时这一句改由它回答），也可以在设置里切成主力。只能用艾薇自己的工具。name 是显示名；extraBody 并入请求体，传各家的非标准参数，推理模型务必关掉深度思考（否则首字要 10 秒以上），例如 {\"thinking\": {\"type\": \"disabled\"}}；火山方舟默认已关。",
+    "name": "豆包",
+    "baseUrl": "https://ark.cn-beijing.volces.com/api/v3",
+    "apiKey": "",
+    "model": "doubao-seed-2.1-lite"
+  },
+
+  "asr": {
+    "_说明": "豆包流式语音识别（双向流式）。新版控制台只需 apiKey；旧版控制台填 appId + accessToken。两种填一种即可。",
+    "url": "wss://openspeech.bytedance.com/api/v3/sauc/bigmodel",
+    "apiKey": "",
+    "appId": "",
+    "accessToken": "",
+    "resourceId": "volc.bigasr.sauc.duration"
+  },
+
+  "tts": {
+    "_说明": "豆包语音合成（双向流式，LLM 边出字边合成）。鉴权同 ASR。resourceId 和 voice 以控制台开通的为准，下面是常见默认值，需核对。",
+    "url": "wss://openspeech.bytedance.com/api/v3/tts/bidirection",
+    "apiKey": "",
+    "appId": "",
+    "accessToken": "",
+    "resourceId": "volc.service_type.10029",
+    "voice": ""
+  },
+
+  "media": {
+    "_说明": "duck：叫她时把正在放的音乐、视频压低（她的浏览器、Apple Music、Spotify）或暂停（网易云等），对话结束恢复。默认开。",
+    "duck": true
+  },
+
+  "avatar": {
+    "_说明": "expressions：每句话的表情（她按情绪带表情、你可以让她做鬼脸），默认开；关掉后形象只随心情保留安静的底色。",
+    "expressions": true
+  },
+
+  "tools": {
+    "_说明": "工具权限。readRoots 可读目录（默认主目录，.ssh 等敏感目录始终禁止）；writeRoots 可修改目录（默认 桌面/文稿/下载）；allowShell 是否开放终端命令（默认关闭，开启后每条命令仍需确认）。不需要改就整段删掉。",
+    "readRoots": ["~"],
+    "writeRoots": ["~/Desktop", "~/Documents", "~/Downloads"],
+    "allowShell": false,
+    "external": {
+      "_说明": "DSH 自己执行的工具（自带工具、MCP 服务器的工具）：safe 直接用、confirm 先口头确认、deny 禁用。键是完整工具名、某个 MCP 服务器（mcp__服务器名）或 *。没写的 MCP 工具一律先确认。"
+    }
+  },
+  "remote": {
+    "_说明": "手机遥控：enabled 打开后，手机和电脑连同一个 Wi-Fi，打开工作台“日志”里给的链接就能打字跟她聊、让她操作电脑（同一份记忆）。口令不填会自动生成；host 填 127.0.0.1 就只给本机（配 Tailscale / 内网穿透时用）。",
+    "enabled": false,
+    "port": 8787
+  }
+}

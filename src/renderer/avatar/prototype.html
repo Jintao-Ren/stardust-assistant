@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>星尘形象原型</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  html,body{margin:0;height:100%;background:radial-gradient(ellipse at 50% 40%,#0b1020 0%,#04060d 70%);overflow:hidden;font-family:-apple-system,"PingFang SC",sans-serif;color:#9fb3d9}
+  #glow{position:fixed;left:50%;top:46%;width:60vmin;height:60vmin;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;background:radial-gradient(circle,rgba(90,140,255,.55),rgba(90,140,255,0) 65%);opacity:.3}
+  canvas{position:fixed;inset:0;width:100%;height:100%}
+  #bar{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);display:flex;gap:8px;align-items:center;padding:8px 12px;border-radius:14px;background:rgba(20,28,50,.55);backdrop-filter:blur(8px);border:1px solid rgba(120,160,255,.18)}
+  button{all:unset;cursor:pointer;padding:6px 14px;border-radius:9px;font-size:13px;color:#b9c8ea;border:1px solid transparent}
+  button:hover{background:rgba(120,160,255,.14)}
+  button.on{background:rgba(120,160,255,.24);border-color:rgba(140,180,255,.45);color:#fff}
+  #label{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);font-size:22px;letter-spacing:.08em;color:#cfe0ff;text-shadow:0 0 18px rgba(120,170,255,.6)}
+  #hint{position:fixed;top:14px;left:16px;font-size:12px;opacity:.55}
+  .sep{width:1px;height:18px;background:rgba(140,170,255,.25);margin:0 4px}
+</style>
+</head>
+<body>
+<div id="glow"></div>
+<canvas id="c"></canvas>
+<div id="hint">快捷键 1–5 切换状态 · M 麦克风驱动</div>
+<div id="label"></div>
+<div id="bar"></div>
+<script>
+// ---- 状态参数：每种状态一组目标值，运行时平滑插值 ----
+const STATES = {
+  idle:      {name:'待机',        radius:.78, spread:.55, noise:.10, spin:.10, bright:.55, color:[.45,.62,1.0]},
+  listening: {name:'正在聆听',    radius:.90, spread:.65, noise:.16, spin:.18, bright:.85, color:[.35,.80,1.0]},
+  thinking:  {name:'思考中',      radius:.62, spread:.35, noise:.07, spin:1.10, bright:.95, color:[.68,.52,1.0]},
+  speaking:  {name:'正在说话',    radius:.84, spread:.60, noise:.14, spin:.28, bright:1.0,  color:[.55,.78,1.0]},
+  acting:    {name:'正在执行任务', radius:.74, spread:.30, noise:.05, spin:.70, bright:.95, color:[1.0,.72,.35]},
+};
+const KEYS = Object.keys(STATES);
+let state = 'idle';
+const cur = {...STATES.idle, color:[...STATES.idle.color], level:0};
+
+// ---- UI ----
+const bar = document.getElementById('bar'), label = document.getElementById('label');
+const btns = {};
+KEYS.forEach((k,i)=>{ const b=document.createElement('button'); b.textContent=`${i+1} ${STATES[k].name}`; b.onclick=()=>setState(k); bar.appendChild(b); btns[k]=b; });
+const sep=document.createElement('div'); sep.className='sep'; bar.appendChild(sep);
+const micBtn=document.createElement('button'); micBtn.textContent='🎤 麦克风'; micBtn.onclick=toggleMic; bar.appendChild(micBtn);
+function setState(k){ state=k; KEYS.forEach(x=>btns[x].classList.toggle('on',x===k)); label.textContent=STATES[k].name; }
+addEventListener('keydown',e=>{ const i=+e.key; if(i>=1&&i<=KEYS.length) setState(KEYS[i-1]); if(e.key==='m'||e.key==='M') toggleMic(); });
+
+// ---- 音频能量：默认用合成包络模拟人声，可切换为真实麦克风 ----
+let analyser=null, micData=null;
+async function toggleMic(){
+  if(analyser){ analyser=null; micBtn.classList.remove('on'); return; }
+  try{
+    const s=await navigator.mediaDevices.getUserMedia({audio:true});
+    const ac=new AudioContext(), src=ac.createMediaStreamSource(s);
+    analyser=ac.createAnalyser(); analyser.fftSize=512; src.connect(analyser);
+    micData=new Uint8Array(analyser.fftSize); micBtn.classList.add('on');
+  }catch(e){ label.textContent='无法访问麦克风'; }
+}
+function targetLevel(t){
+  if(analyser){ analyser.getByteTimeDomainData(micData); let s=0; for(const v of micData){const x=(v-128)/128; s+=x*x;} return Math.min(1,Math.sqrt(s/micData.length)*5); }
+  if(state==='speaking'){ const syl=Math.abs(Math.sin(t*7.3))*Math.abs(Math.sin(t*2.1+1.0)); const gap=Math.sin(t*0.9)>-0.6?1:0.1; return Math.min(1,syl*0.95*gap+0.05*Math.random()); }
+  if(state==='listening') return 0.12+0.1*Math.sin(t*2.0);
+  return 0;
+}
+
+// ---- WebGL ----
+const canvas=document.getElementById('c'), glow=document.getElementById('glow');
+const gl=canvas.getContext('webgl',{premultipliedAlpha:true,alpha:true,antialias:false});
+const VS=`
+attribute vec3 aDir; attribute vec4 aRnd;
+uniform float uTime,uRadius,uSpread,uNoise,uLevel,uSpin,uAspect,uPx;
+varying float vA;
+void main(){
+  float t=uTime;
+  float ang=t*uSpin*(0.4+aRnd.x*0.6);
+  float c=cos(ang), s=sin(ang);
+  vec3 d=vec3(c*aDir.x+s*aDir.z, aDir.y, -s*aDir.x+c*aDir.z);
+  float shell=1.0+(aRnd.x-0.5)*uSpread;
+  float core=aRnd.w<0.4 ? 0.12+0.5*aRnd.x*aRnd.x : 1.0;
+  float wave=sin(d.y*6.0+t*3.5+aRnd.y*6.2832)*0.5+0.5;
+  float n=sin(d.x*4.0+t*0.9+aRnd.y*6.2832)*sin(d.y*3.0-t*0.7)*sin(d.z*5.0+t*0.5);
+  float r=uRadius*shell*core*(1.0+uNoise*n+uLevel*wave*0.38);
+  vec3 p=d*r;
+  float tl=0.35; p=vec3(p.x, cos(tl)*p.y-sin(tl)*p.z, sin(tl)*p.y+cos(tl)*p.z);
+  float z=p.z+3.2;
+  vec2 xy=p.xy/z*2.6; xy.x/=uAspect;
+  gl_Position=vec4(xy,0.0,1.0);
+  gl_PointSize=uPx*(0.7+aRnd.z*1.8)*(1.0+uLevel*0.6)/z;
+  vA=clamp(1.5-(z-2.2)*0.55,0.25,1.4)*(0.55+0.45*aRnd.z)*(aRnd.w<0.4?1.6:1.0)*1.8;
+}`;
+const FS=`
+precision mediump float; varying float vA; uniform vec3 uColor; uniform float uBright;
+void main(){ float d=length(gl_PointCoord-0.5); float a=smoothstep(0.5,0.0,d); a*=a; vec3 col=mix(uColor,vec3(1.0),0.35*a)*vA*uBright; gl_FragColor=vec4(col*a,a); }`;
+function sh(type,src){const o=gl.createShader(type);gl.shaderSource(o,src);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw gl.getShaderInfoLog(o);return o;}
+const prog=gl.createProgram(); gl.attachShader(prog,sh(gl.VERTEX_SHADER,VS)); gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,FS)); gl.linkProgram(prog); gl.useProgram(prog);
+
+const N=9000, dir=new Float32Array(N*3), rnd=new Float32Array(N*4);
+for(let i=0;i<N;i++){
+  const u=Math.random()*2-1, th=Math.random()*Math.PI*2, r=Math.sqrt(1-u*u);
+  dir.set([r*Math.cos(th),u,r*Math.sin(th)],i*3);
+  rnd.set([Math.random(),Math.random(),Math.random()**2,Math.random()],i*4);
+}
+function attr(name,data,size){const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);const l=gl.getAttribLocation(prog,name);gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,size,gl.FLOAT,false,0,0);}
+attr('aDir',dir,3); attr('aRnd',rnd,4);
+const U={}; ['uTime','uRadius','uSpread','uNoise','uLevel','uSpin','uAspect','uPx','uColor','uBright'].forEach(n=>U[n]=gl.getUniformLocation(prog,n));
+gl.enable(gl.BLEND); gl.blendFunc(gl.ONE,gl.ONE); gl.clearColor(0,0,0,0);
+
+function resize(){ const dpr=Math.min(devicePixelRatio||1,2); canvas.width=innerWidth*dpr; canvas.height=innerHeight*dpr; gl.viewport(0,0,canvas.width,canvas.height); gl.uniform1f(U.uAspect,canvas.width/canvas.height); gl.uniform1f(U.uPx,canvas.height/innerHeight*9.0*(innerHeight/800)); }
+addEventListener('resize',resize); resize();
+
+let last=performance.now(), fpsAcc=0, fpsN=0;
+function frame(now){
+  const dt=Math.min(0.05,(now-last)/1000); last=now; const t=now/1000;
+  const tgt=STATES[state], k=1-Math.exp(-dt*3.5);
+  for(const key of ['radius','spread','noise','spin','bright']) cur[key]+=(tgt[key]-cur[key])*k;
+  for(let i=0;i<3;i++) cur.color[i]+=(tgt.color[i]-cur.color[i])*k;
+  // 能量：上升快、下降慢，更像真实声音包络
+  const tl=targetLevel(t); cur.level+=(tl-cur.level)*(1-Math.exp(-dt*(tl>cur.level?18:6)));
+  glow.style.opacity=(0.18+0.35*cur.bright+0.5*cur.level).toFixed(3); glow.style.transform=`translate(-50%,-50%) scale(${(0.9+cur.radius*0.3+cur.level*0.35).toFixed(3)})`;
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.uniform1f(U.uTime,t); gl.uniform1f(U.uRadius,cur.radius); gl.uniform1f(U.uSpread,cur.spread); gl.uniform1f(U.uNoise,cur.noise);
+  gl.uniform1f(U.uLevel,cur.level); gl.uniform1f(U.uSpin,cur.spin); gl.uniform1f(U.uBright,cur.bright); gl.uniform3fv(U.uColor,cur.color);
+  gl.drawArrays(gl.POINTS,0,N);
+  fpsAcc+=dt; fpsN++; if(fpsAcc>1){ window.__fps=Math.round(fpsN/fpsAcc); fpsAcc=0; fpsN=0; }
+  requestAnimationFrame(frame);
+}
+setState('idle'); requestAnimationFrame(frame);
+</script>
+</body>
+</html>
