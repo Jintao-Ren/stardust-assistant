@@ -6,7 +6,7 @@
 
 <p align="center"><sub>真实录屏（GIF 没有声音）：自我介绍 → 联网查天气 → 用语音换成澈 → 讲个冷笑话</sub></p>
 
-> **状态：早期，开发者向。** 目前仅支持 **macOS** 和**中文**，从源码运行（没有安装包）。语音识别 / 合成需要自己开通**火山引擎（豆包）**的语音服务。欢迎试用、提意见。
+> **状态：早期，开发者向。** 目前仅支持 **macOS** 和**中文**，从源码运行（没有安装包）。语音识别 / 合成需要自己开通**火山引擎**（豆包）的语音服务。欢迎试用、提意见。
 
 - 产品初衷与边界：[PRODUCT.md](PRODUCT.md)
 - 日常用法与各项能力：[docs/USAGE.md](docs/USAGE.md)
@@ -31,7 +31,7 @@
 | 系统 | macOS（开发和测试在较新的版本上，其他版本未验证）；需要麦克风 |
 | 工具链 | Node.js 22+、Xcode 命令行工具（构建原生小工具用：`xcode-select --install`） |
 | 大模型 | 任意 **OpenAI 兼容**服务的 key（DeepSeek、通义、智谱、Kimi、OpenAI、Ollama 等，要支持流式输出和 tools）。或者用 DeepSeek 的 key 启用 DSH 大脑（多了联网查询和 MCP 工具，见下） |
-| 语音 | **火山引擎（豆包）**的流式语音识别和语音合成（控制台：<https://console.volcengine.com/speech/service>）。两项都要开通，拿到 API Key |
+| 语音 | **火山引擎**（豆包）的流式语音识别和语音合成（控制台：<https://console.volcengine.com/speech/service>）。两项都要开通，拿到 API Key |
 
 她用的云服务按量计费（大模型按 token、识别按时长、合成按字数），价格以各家控制台为准。工作台设置里有“计费”页，列出各家的计费方式和入口（DeepSeek 可直接查余额）。
 
